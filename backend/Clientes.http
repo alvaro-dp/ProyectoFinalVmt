@@ -1,0 +1,44 @@
+
+@baseUrl = http://localhost:5111
+
+### 1. Comprobar conexión con SQL Server
+GET {{baseUrl}}/api/health/database
+
+### 2. Obtener todos los clientes
+GET {{baseUrl}}/api/clientes
+
+### 3. Registrar un cliente
+POST {{baseUrl}}/api/clientes
+Content-Type: application/json
+
+{
+    "nombreEmpresa": "Empresa Prueba 17",
+    "industria": "Tecnología",
+    "ruc": "1799999999001",
+    "correoContacto": "prueba@empresa.com",
+    "tarifaPromedioHora": 25.50
+}
+
+### 4. Consultar un cliente por ID
+GET {{baseUrl}}/api/clientes/1
+
+### 5. Actualizar un cliente
+PUT {{baseUrl}}/api/clientes/1
+Content-Type: application/json
+
+{
+    "nombreEmpresa": "Empresa Prueba Actualizada",
+    "industria": "Software",
+    "ruc": "1799999999001",
+    "correoContacto": "contacto@empresa.com",
+    "tarifaPromedioHora": 30.00
+}
+
+### 6. Desactivar un cliente
+DELETE {{baseUrl}}/api/clientes/1
+
+### 7. Activar un cliente
+DELETE http://localhost:5111/api/clientes/1
+
+### 8. id inexistente
+DELETE http://localhost:5111/api/clientes/999

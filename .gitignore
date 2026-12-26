@@ -1,6 +1,15 @@
-"frontend/node_modules/" 
-"frontend/dist/" 
-"frontend/.angular/" 
-"backend/obj/" 
-"backend/.vs/" 
-".env" 
+# Angular
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# .NET
+backend/bin/
+backend/obj/
+backend/.vs/
+*.user
+*.suo
+
+# Entornos y Base de datos
+.env
+database/*.bak

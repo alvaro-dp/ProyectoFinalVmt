@@ -1,41 +1,121 @@
+using Microsoft.EntityFrameworkCore;
+using VmtFabric.Api.Contracts.Clientes;
+using VmtFabric.Api.Data;
+using VmtFabric.Api.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+// 1. Definir la política de CORS para Angular
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("PermitirAngular", policy =>
+    {
+        policy.WithOrigins("http://localhost:4200")
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+
+// 2. Registrar Entity Framework y SQL Server
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(
+        builder.Configuration.GetConnectionString("DefaultConnection")
+    )
+ );
+
+// Registrar ClienteService - Servicios de clientes 
+builder.Services.AddScoped<ClienteService>(); //AddScoped: Registra el servicio en el sistema de dependencias
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
+app.UseCors("PermitirAngular");
+
 app.UseHttpsRedirection();
 
-var summaries = new[]
+//GRUPO DE RUTAS DE CLIENTES
+var clientes = app.MapGroup("/api/clientes"); //crea un grupo de rutas que comenzaran con /apu/clientes
+//GET: obtener todos los clientes
+clientes.MapGet("/", async (ClienteService service) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    var resultado = await service.ObtenerTodosAsync();
+    return Results.Ok(resultado);
+});
+//GET: obtener un cliente por id
+clientes.MapGet("/{id:int}", async (ClienteService service, int id) =>
+{
+    var cliente = await service.ObtenerPorIdAsync(id);
+    if(cliente == null)
+        return (IResult)Results.NotFound("Cliente no encontrado");
 
-app.MapGet("/weatherforecast", () =>
+    return Results.Ok(cliente);
+});
+//POST : crear un cliente
+clientes.MapPost("/", async(CrearClienteRequest request, ClienteService service) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    try
+    {
+        var cliente = await service.CrearAsync(request);
+        return (IResult)Results.Created($"/api/clientes/{cliente.ClienteId}", cliente);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { mensaje = ex.Message });
+    }
+});
+// PUT: actualizar un cliente
+clientes.MapPut("/{id:int}", async (
+    int id, ActualizarClienteRequest request, ClienteService service) =>
+{
+    try
+    {
+        var cliente = await service.ActulizarAsync(id, request);
+
+        if (cliente == null)
+            return (IResult)Results.NotFound("Cliente no encontrado");
+
+        return Results.Ok(cliente);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { mensaje = ex.Message });
+    }
+});
+// DELETE: desactivar un cliente(no lo eliminamos de sql server)
+clientes.MapDelete("/{id:int}", async (int id, ClienteService service) =>
+{
+    var desactivado = await service.DesactivarAsync(id);
+
+    if (!desactivado)
+        return Results.NotFound("Cliente no encontrado");
+
+    return Results.NoContent();
+});
+
+// Endpoind para comprobar la conexion con SQLServer
+app.MapGet("/api/health/database", async (AppDbContext db) =>
+{
+    var connected = await db.Database.CanConnectAsync();
+
+    if (!connected)
+    {
+        return Results.Problem(
+            "No se pudo conectar a la base de datos", statusCode: 503
+        );
+    }
+    return Results.Ok(new
+    {
+        message = "Conexión con Sql Server exitosa"
+    });
+    
+}
+);
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
