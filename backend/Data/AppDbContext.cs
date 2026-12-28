@@ -9,13 +9,16 @@ public class AppDbContext : DbContext
     {
 
     }
+
+    //Propiedades
     public DbSet<Cliente> Clientes { get; set; }
+    public DbSet<AreaOrganizacional> AreasOrganizacionales { get; set; }
 
     // OnModelCreating configura como EF Core representa las entidades
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-
+        //Configuracion de Clientes
         modelBuilder.Entity<Cliente>(entity =>
         {
             entity.ToTable("Clientes"); //TOTable() Indica la tabla sql
@@ -50,5 +53,23 @@ public class AppDbContext : DbContext
             .HasDefaultValueSql("getdate()");
 
         });
+        //Comfiguaracion de Areas organizacionales
+        modelBuilder.Entity<AreaOrganizacional>(entity =>
+        {
+            entity.ToTable("AreasOrganizacionales");
+
+            entity.HasKey(a => a.AreaId);
+
+            entity.Property(a => a.AreaId).HasColumnName("area_id");
+
+            entity.Property(a => a.NombreArea).HasColumnName("nombre_area")
+            .HasColumnType("varchar(100)").IsRequired();
+
+            entity.HasIndex(a => a.NombreArea).IsUnique();
+
+            entity.Property(a => a.Descripcion).HasColumnName("descripcion")
+            .HasColumnType("varchar(255)");
+        });
+
     }
 }

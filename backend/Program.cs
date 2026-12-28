@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using VmtFabric.Api.Contracts.Clientes;
+using VmtFabric.Api.Contracts.AreasOrganizacionales;
 using VmtFabric.Api.Data;
 using VmtFabric.Api.Services;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,8 +25,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     )
  );
 
-// Registrar ClienteService - Servicios de clientes 
+// Registrar ClienteService - Servicios de clientes
 builder.Services.AddScoped<ClienteService>(); //AddScoped: Registra el servicio en el sistema de dependencias
+builder.Services.AddScoped<AreaOrganizacionalService>(); //Registrando el servicio de areas organizacionales
 
 builder.Services.AddOpenApi();
 
@@ -52,13 +55,13 @@ clientes.MapGet("/", async (ClienteService service) =>
 clientes.MapGet("/{id:int}", async (ClienteService service, int id) =>
 {
     var cliente = await service.ObtenerPorIdAsync(id);
-    if(cliente == null)
+    if (cliente == null)
         return (IResult)Results.NotFound("Cliente no encontrado");
 
     return Results.Ok(cliente);
 });
 //POST : crear un cliente
-clientes.MapPost("/", async(CrearClienteRequest request, ClienteService service) =>
+clientes.MapPost("/", async (CrearClienteRequest request, ClienteService service) =>
 {
     try
     {
@@ -114,8 +117,80 @@ app.MapGet("/api/health/database", async (AppDbContext db) =>
     {
         message = "Conexión con Sql Server exitosa"
     });
-    
+
 }
 );
+
+// GRUPO DE RUTAS DE AREAS ORGANIZACIONALES
+var areas = app.MapGroup("/api/areas-organozacionales");
+
+//GET: obtener todas las areas organizacionales
+areas.MapGet("/", async (AreaOrganizacionalService service) =>
+{
+    var resultado = await service.ObtenerTodasAsync();
+    return Results.Ok(resultado);
+});
+
+// GET: obtener una area por id
+areas.MapGet("/{id:int}", async (int id, AreaOrganizacionalService service) =>
+{
+    var area = await service.ObtenerPorIdAsync(id);
+
+    if (area == null)
+        return Results.NotFound("Area no encontrada");
+
+    return Results.Ok(area);
+});
+
+// POST: crear una nueva area
+areas.MapPost("/", async (CrearAreaRequest request, AreaOrganizacionalService service) =>
+{
+    try
+    {
+        var area = await service.CrearAsync(request);
+
+        return Results.Created($"/api/areas-organozacionales/{area.AreaId}", area);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { mensaje = ex.Message });
+    }
+});
+
+// PUT: actualizar una area
+areas.MapPut("/{id:int}", async (int id, ActualizarAreaRequest request, AreaOrganizacionalService service) =>
+{
+    try
+    {
+        var area = await service.ActualizarAsync(id, request);
+        if (area == null)
+            return Results.NotFound("Area no encontrada");
+
+        return Results.Ok(area);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { mensaje = ex.Message });
+    }
+});
+// DELETE: eliminar una area
+areas.MapDelete("/{id:int}", async (int id, AreaOrganizacionalService service) =>
+{
+    try
+    {
+        var eliminado = await service.EliminarAsync(id);
+        if (!eliminado)
+            return Results.NotFound("Area no encontrada");
+
+        return Results.NoContent()
+    }
+    catch (DbUpdateException)
+    {
+        return Results.Conflict(new
+        {
+            mensaje = "No se puede eliminar el área porque tiene registros asociados"
+        });
+    }
+});
 
 app.Run();
